@@ -1,0 +1,430 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>MediFlow AI — Receptionist &amp; Billing Desk</title>
+
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet" />
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" rel="stylesheet" />
+  <link href="css/style.css" rel="stylesheet" />
+
+  <style>
+    .page-section { display: none; }
+    .page-section.active { display: block; animation: fadeInSlide 0.25s ease; }
+    .stats-strip { display: grid; grid-template-columns: repeat(4, 1fr); gap: 1rem; margin-bottom: 1.5rem; }
+    .form-row-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; }
+    .form-row-3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 1rem; }
+    .badge-status { display: inline-flex; align-items: center; gap: 6px; padding: 4px 11px; border-radius: 999px; font-size: 0.74rem; font-weight: 600; }
+    .billing-summary { background: var(--mf-teal-soft); border: 1px solid rgba(13,148,136,0.22); border-radius: 14px; padding: 1.25rem; }
+    .bill-line { display: flex; justify-content: space-between; padding: 6px 0; font-size: 0.88rem; }
+    .bill-line.total { border-top: 2px solid var(--mf-teal); margin-top: 8px; padding-top: 10px; font-weight: 800; font-size: 1.05rem; color: var(--mf-teal); }
+    .bill-divider { border: none; border-top: 1px dashed #CBD5E1; margin: 6px 0; }
+    .token-result-box { background: var(--mf-teal-soft); border: 2px solid rgba(13,148,136,0.3); border-radius: 16px; padding: 1.5rem; text-align: center; display: none; }
+    .token-result-box .token-num { font-family: 'Plus Jakarta Sans', sans-serif; font-size: 3rem; font-weight: 800; color: var(--mf-teal); line-height: 1; }
+    .patient-result-card { background: var(--mf-teal-soft); border: 1px solid rgba(13,148,136,0.25); border-radius: 10px; padding: 0.85rem 1rem; display: none; margin-top: 0.65rem; }
+    .table-loader { text-align: center; padding: 2rem; color: var(--mf-text-muted); }
+    .nav-item .badge-pill { margin-left: auto; font-size: 0.7rem; background: var(--mf-teal); color: #fff; padding: 2px 8px; border-radius: 999px; }
+    @media (max-width: 1024px) { .stats-strip { grid-template-columns: repeat(2, 1fr); } }
+    @media (max-width: 768px) { .form-row-2, .form-row-3 { grid-template-columns: 1fr; } }
+  </style>
+</head>
+<body>
+
+<div id="toast-container"></div>
+
+<div class="hms-layout">
+  <!-- White Clinical SaaS Sidebar -->
+  <nav id="sidebar">
+    <div class="sidebar-brand">
+      <a class="mf-brand" href="index.html">
+        <span class="mf-brand-icon"><i class="bi bi-hospital"></i></span>
+        <div>
+          <div class="mf-brand-name">MediFlow <span>AI</span></div>
+          <div class="mf-brand-sub">Front Desk &amp; Billing</div>
+        </div>
+      </a>
+    </div>
+
+    <div class="sidebar-nav">
+      <div class="mf-nav-label">OPD Desk</div>
+
+      <button class="nav-item active" data-section="op-queue">
+        <i class="bi bi-list-ol"></i> OP Queue
+        <span class="badge-pill" id="queue-count">0</span>
+      </button>
+
+      <button class="nav-item" data-section="register-patient">
+        <i class="bi bi-person-plus"></i> Register Patient
+      </button>
+
+      <button class="nav-item" data-section="book-appointment">
+        <i class="bi bi-calendar-plus"></i> Book Appointment
+      </button>
+
+      <button class="nav-item" data-section="billing">
+        <i class="bi bi-receipt"></i> Billing &amp; PDF
+      </button>
+    </div>
+
+    <div class="sidebar-footer">
+      <div class="mf-profile-card">
+        <div class="mf-avatar" id="user-avatar-initials">RC</div>
+        <div class="min-w-0">
+          <div class="fw-semibold small text-truncate" id="sidebar-username">Receptionist</div>
+          <span class="mf-role-pill">Front Desk</span>
+        </div>
+      </div>
+      <button class="btn btn-sm btn-outline-danger w-100" id="btn-logout">
+        <i class="bi bi-box-arrow-right me-1"></i> Logout
+      </button>
+    </div>
+  </nav>
+
+  <!-- Main Content -->
+  <div id="main">
+    <header class="topbar">
+      <div class="d-flex align-items-center gap-3">
+        <button class="btn btn-sm btn-light border d-md-none" id="mobile-menu-btn" onclick="document.getElementById('sidebar').classList.toggle('open')">
+          <i class="bi bi-list"></i>
+        </button>
+        <div class="fw-bold font-display fs-5" id="topbar-title">
+          <i class="bi bi-list-ol me-2 text-teal"></i>OP Queue
+        </div>
+      </div>
+
+      <div class="d-flex align-items-center gap-2">
+        <span class="mf-live-pill" id="refresh-indicator">
+          <span class="mf-live-dot"></span>Live 15s
+        </span>
+        <span class="mf-clock-pill" id="topbar-clock"></span>
+      </div>
+    </header>
+
+    <!-- SECTION: OP QUEUE -->
+    <section id="sec-op-queue" class="page-section active">
+      <div class="stats-strip">
+        <div class="stat-card kpi-card-featured">
+          <div>
+            <div class="stat-label">Total Today</div>
+            <div class="stat-val" id="stat-total">—</div>
+          </div>
+          <div class="stat-icon"><i class="bi bi-people"></i></div>
+        </div>
+        <div class="stat-card">
+          <div>
+            <div class="stat-label">Waiting</div>
+            <div class="stat-val" id="stat-waiting">—</div>
+          </div>
+          <div class="stat-icon orange"><i class="bi bi-hourglass-split"></i></div>
+        </div>
+        <div class="stat-card">
+          <div>
+            <div class="stat-label">In Consultation</div>
+            <div class="stat-val" id="stat-consulting">—</div>
+          </div>
+          <div class="stat-icon teal"><i class="bi bi-activity"></i></div>
+        </div>
+        <div class="stat-card">
+          <div>
+            <div class="stat-label">Completed</div>
+            <div class="stat-val" id="stat-completed">—</div>
+          </div>
+          <div class="stat-icon green"><i class="bi bi-check-circle"></i></div>
+        </div>
+      </div>
+
+      <div class="card-panel">
+        <div class="card-panel-header">
+          <div class="fw-bold"><i class="bi bi-table text-teal me-2"></i>Today's OP Queue</div>
+          <div class="d-flex flex-wrap gap-2">
+            <select class="form-select form-select-sm" id="filter-doctor" style="width:200px">
+              <option value="">All Doctors</option>
+            </select>
+            <select class="form-select form-select-sm" id="filter-status" style="width:150px">
+              <option value="">All Status</option>
+              <option value="Waiting">Waiting</option>
+              <option value="In-Consultation">In Consultation</option>
+              <option value="Completed">Completed</option>
+              <option value="Cancelled">Cancelled</option>
+            </select>
+            <button class="btn btn-sm btn-primary" id="btn-refresh-queue">
+              <i class="bi bi-arrow-clockwise me-1"></i>Refresh
+            </button>
+          </div>
+        </div>
+
+        <div class="table-responsive">
+          <table class="hms-table">
+            <thead>
+              <tr>
+                <th>Token #</th>
+                <th>Patient Name</th>
+                <th>Doctor</th>
+                <th>Symptoms</th>
+                <th>Time Slot</th>
+                <th>Status</th>
+                <th style="text-align:center">Actions</th>
+              </tr>
+            </thead>
+            <tbody id="queue-tbody">
+              <tr><td colspan="7" class="table-loader">Loading queue…</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- SECTION: REGISTER PATIENT -->
+    <section id="sec-register-patient" class="page-section">
+      <div class="card-panel p-4" style="max-width:860px">
+        <h5 class="fw-bold mb-1"><i class="bi bi-person-vcard text-teal me-2"></i>Walk-In Patient Registration</h5>
+        <p class="text-muted small mb-4">Create a new OP patient record immediately without requiring an online account.</p>
+
+        <form id="form-register-patient" novalidate>
+          <div class="form-row-2 mb-3">
+            <div>
+              <label class="form-label small fw-semibold">Full Name <span class="text-danger">*</span></label>
+              <input type="text" class="form-control" id="reg-full_name" placeholder="e.g. Priya Sharma" required />
+            </div>
+            <div>
+              <label class="form-label small fw-semibold">Phone Number <span class="text-danger">*</span></label>
+              <input type="tel" class="form-control" id="reg-phone" placeholder="10-digit mobile number" maxlength="10" required />
+            </div>
+          </div>
+
+          <div class="form-row-3 mb-3">
+            <div>
+              <label class="form-label small fw-semibold">Age <span class="text-danger">*</span></label>
+              <input type="number" class="form-control" id="reg-age" placeholder="Years" min="0" max="130" required />
+            </div>
+            <div>
+              <label class="form-label small fw-semibold">Gender <span class="text-danger">*</span></label>
+              <select class="form-select" id="reg-gender" required>
+                <option value="">Select gender</option>
+                <option>Male</option>
+                <option>Female</option>
+                <option>Other</option>
+              </select>
+            </div>
+            <div>
+              <label class="form-label small fw-semibold">Blood Group</label>
+              <select class="form-select" id="reg-blood_group">
+                <option value="">Unknown</option>
+                <option>A+</option><option>A-</option>
+                <option>B+</option><option>B-</option>
+                <option>AB+</option><option>AB-</option>
+                <option>O+</option><option>O-</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="mb-3">
+            <label class="form-label small fw-semibold">Known Allergies</label>
+            <input type="text" class="form-control" id="reg-allergies" placeholder="e.g. Penicillin, Pollen" />
+          </div>
+
+          <div class="mb-4">
+            <label class="form-label small fw-semibold">Medical History</label>
+            <textarea class="form-control" id="reg-medical_history" rows="3" placeholder="Past illnesses, surgeries, chronic conditions…"></textarea>
+          </div>
+
+          <div class="d-flex gap-2">
+            <button type="submit" class="btn btn-primary px-4"><i class="bi bi-person-check me-2"></i>Register Patient</button>
+            <button type="reset" class="btn btn-outline-secondary">Clear</button>
+          </div>
+        </form>
+      </div>
+    </section>
+
+    <!-- SECTION: BOOK APPOINTMENT -->
+    <section id="sec-book-appointment" class="page-section">
+      <div class="row g-4" style="max-width:1040px">
+        <div class="col-lg-8">
+          <div class="card-panel p-4">
+            <h5 class="fw-bold mb-3"><i class="bi bi-calendar2-week text-teal me-2"></i>Book OP Appointment &amp; Issue Token</h5>
+            <form id="form-book-appointment" novalidate>
+              <div class="mb-3">
+                <label class="form-label small fw-semibold">Search Patient <span class="text-danger">*</span></label>
+                <div class="d-flex gap-2">
+                  <input type="text" class="form-control" id="appt-patient-search" placeholder="Enter phone number or name" />
+                  <button type="button" class="btn btn-teal" id="btn-search-patient"><i class="bi bi-search"></i></button>
+                </div>
+                <div class="patient-result-card" id="patient-result-card">
+                  <div class="fw-bold" id="prc-name"></div>
+                  <div class="small text-muted" id="prc-meta"></div>
+                  <input type="hidden" id="appt-patient-id" />
+                </div>
+              </div>
+
+              <div class="mb-3">
+                <label class="form-label small fw-semibold">Select Doctor <span class="text-danger">*</span></label>
+                <select class="form-select" id="appt-doctor" required><option value="">— Choose a doctor —</option></select>
+                <div class="form-text" id="appt-doctor-dept"></div>
+              </div>
+
+              <div class="form-row-2 mb-3">
+                <div>
+                  <label class="form-label small fw-semibold">Date <span class="text-danger">*</span></label>
+                  <input type="date" class="form-control" id="appt-date" required />
+                </div>
+                <div>
+                  <label class="form-label small fw-semibold">Time Slot <span class="text-danger">*</span></label>
+                  <select class="form-select" id="appt-time_slot" required>
+                    <option value="">Select slot</option>
+                    <option>09:00 AM</option><option>09:30 AM</option>
+                    <option>10:00 AM</option><option>10:30 AM</option>
+                    <option>11:00 AM</option><option>11:30 AM</option>
+                    <option>02:00 PM</option><option>02:30 PM</option>
+                    <option>03:00 PM</option><option>03:30 PM</option>
+                    <option>04:00 PM</option><option>04:30 PM</option>
+                  </select>
+                </div>
+              </div>
+
+              <div class="mb-4">
+                <label class="form-label small fw-semibold">Symptoms / Chief Complaint <span class="text-danger">*</span></label>
+                <textarea class="form-control" id="appt-symptoms" rows="2" placeholder="Describe the patient's main complaint…" required></textarea>
+              </div>
+
+              <div class="d-flex gap-2">
+                <button type="submit" class="btn btn-primary px-4"><i class="bi bi-calendar-check me-2"></i>Book Appointment</button>
+                <button type="reset" class="btn btn-outline-secondary" id="btn-clear-appt">Clear</button>
+              </div>
+            </form>
+          </div>
+        </div>
+
+        <div class="col-lg-4">
+          <div class="token-result-box" id="token-result-box">
+            <i class="bi bi-ticket-perforated text-teal fs-1 mb-2"></i>
+            <div class="small text-muted fw-semibold">OP TOKEN NUMBER</div>
+            <div class="token-num my-2" id="token-result-num">—</div>
+            <div class="small fw-semibold" id="token-result-info"></div>
+            <div class="small text-muted mt-1" id="token-result-slot"></div>
+            <button class="btn btn-outline-primary btn-sm mt-3 w-100" id="btn-print-token">
+              <i class="bi bi-printer me-1"></i>Print Token
+            </button>
+          </div>
+
+          <div class="card-panel p-5 text-center" id="token-placeholder-card">
+            <i class="bi bi-ticket-perforated text-teal fs-1 d-block mb-2"></i>
+            <div class="small text-muted">Book an appointment to generate an OP token number.</div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- SECTION: BILLING -->
+    <section id="sec-billing" class="page-section">
+      <div class="row g-4" style="max-width:1080px">
+        <div class="col-lg-7">
+          <div class="card-panel p-4">
+            <h5 class="fw-bold mb-3"><i class="bi bi-file-earmark-text text-teal me-2"></i>Billing &amp; Payment Receipt</h5>
+            <form id="form-billing" novalidate>
+              <div class="mb-3">
+                <label class="form-label small fw-semibold">Select Completed Appointment <span class="text-danger">*</span></label>
+                <select class="form-select" id="bill-appointment" required>
+                  <option value="">— Choose completed appointment —</option>
+                </select>
+              </div>
+
+              <div class="row g-2 mb-3" id="bill-appt-info" style="display:none!important">
+                <div class="col-6">
+                  <label class="form-label small">Patient</label>
+                  <input class="form-control" id="bill-patient-name" readonly />
+                </div>
+                <div class="col-6">
+                  <label class="form-label small">Doctor</label>
+                  <input class="form-control" id="bill-doctor-name" readonly />
+                </div>
+              </div>
+
+              <div class="form-row-2 mb-3">
+                <div>
+                  <label class="form-label small fw-semibold">Consultation Fee (₹)</label>
+                  <input type="number" class="form-control" id="bill-consultation-fee" value="0" min="0" step="0.01" readonly />
+                </div>
+                <div>
+                  <label class="form-label small fw-semibold">Lab Charges (₹)</label>
+                  <input type="number" class="form-control" id="bill-lab-charges" value="0" min="0" step="0.01" />
+                </div>
+              </div>
+
+              <div class="form-row-2 mb-3">
+                <div>
+                  <label class="form-label small fw-semibold">Pharmacy Charges (₹)</label>
+                  <input type="number" class="form-control" id="bill-pharmacy-charges" value="0" min="0" step="0.01" />
+                </div>
+                <div>
+                  <label class="form-label small fw-semibold">Misc. Charges (₹)</label>
+                  <input type="number" class="form-control" id="bill-misc-charges" value="0" min="0" step="0.01" />
+                </div>
+              </div>
+
+              <div class="mb-3">
+                <label class="form-label small fw-semibold">Misc. Description</label>
+                <input type="text" class="form-control" id="bill-misc-desc" placeholder="e.g. Dressing, Nebulization" />
+              </div>
+
+              <div class="mb-4">
+                <label class="form-label small fw-semibold">Payment Mode</label>
+                <div class="d-flex gap-3 mt-1 flex-wrap">
+                  <div class="form-check"><input class="form-check-input" type="radio" name="pay-mode" id="pay-cash" value="Cash" checked /><label class="form-check-label" for="pay-cash">Cash</label></div>
+                  <div class="form-check"><input class="form-check-input" type="radio" name="pay-mode" id="pay-upi" value="UPI" /><label class="form-check-label" for="pay-upi">UPI</label></div>
+                  <div class="form-check"><input class="form-check-input" type="radio" name="pay-mode" id="pay-card" value="Card" /><label class="form-check-label" for="pay-card">Card</label></div>
+                </div>
+              </div>
+
+              <div class="d-flex gap-2">
+                <button type="submit" class="btn btn-primary px-4"><i class="bi bi-check2-circle me-2"></i>Submit &amp; Mark Paid</button>
+                <button type="button" class="btn btn-teal px-4" id="btn-download-pdf" disabled><i class="bi bi-file-earmark-pdf me-2"></i>Download PDF</button>
+              </div>
+            </form>
+          </div>
+        </div>
+
+        <div class="col-lg-5">
+          <div class="card-panel p-4 mb-3">
+            <h6 class="fw-bold mb-3"><i class="bi bi-calculator text-teal me-2"></i>Live Invoice Summary</h6>
+            <div class="billing-summary">
+              <div class="bill-line"><span>Consultation Fee</span><span id="bs-consultation">₹0.00</span></div>
+              <div class="bill-line"><span>Lab Charges</span><span id="bs-lab">₹0.00</span></div>
+              <div class="bill-line"><span>Pharmacy</span><span id="bs-pharmacy">₹0.00</span></div>
+              <div class="bill-line"><span>Misc. Charges</span><span id="bs-misc">₹0.00</span></div>
+              <hr class="bill-divider" />
+              <div class="bill-line"><span class="text-muted">Sub Total</span><span id="bs-subtotal">₹0.00</span></div>
+              <div class="bill-line"><span class="text-muted">GST (18%)</span><span id="bs-gst">₹0.00</span></div>
+              <div class="bill-line total"><span>Total Amount</span><span id="bs-total">₹0.00</span></div>
+            </div>
+          </div>
+
+          <div class="kpi-card kpi-card-featured">
+            <div>
+              <div class="kpi-label">Today's Collections</div>
+              <div class="kpi-value" id="today-collection">₹0.00</div>
+            </div>
+            <div class="kpi-icon"><i class="bi bi-cash-stack"></i></div>
+          </div>
+        </div>
+      </div>
+    </section>
+  </div>
+</div>
+
+<!-- PRINT TOKEN TEMPLATE (hidden) -->
+<div id="print-token-tpl" style="display:none">
+  <div style="font-family:sans-serif; padding:30px; text-align:center; max-width:300px; margin:auto; border:2px dashed #0D9488; border-radius:12px">
+    <div style="font-size:.8rem; text-transform:uppercase; letter-spacing:1px; color:#64748b">MediFlow AI</div>
+    <div style="font-size:.85rem; margin-top:4px; color:#374151">Outpatient Token</div>
+    <div style="font-size:4rem; font-weight:900; color:#0D9488; line-height:1; margin:14px 0" id="print-token-num">—</div>
+    <div style="font-size:.85rem; color:#374151" id="print-token-info"></div>
+    <div style="font-size:.78rem; color:#64748b; margin-top:4px" id="print-token-slot"></div>
+  </div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+<script src="js/api.js"></script>
+<script src="js/receptionist.js"></script>
+</body>
+</html>

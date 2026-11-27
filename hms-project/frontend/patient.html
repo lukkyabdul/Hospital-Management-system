@@ -1,0 +1,347 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>MediFlow AI — Patient Care Portal</title>
+
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet" />
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" rel="stylesheet" />
+  <link href="css/style.css" rel="stylesheet" />
+</head>
+
+<body>
+  <div id="toast-container" class="toast-container position-fixed bottom-0 end-0 p-3" style="z-index: 1090;"></div>
+  <div class="sidebar-backdrop" id="sidebarBackdrop"></div>
+
+  <div class="hms-layout">
+    <!-- White Clinical SaaS Sidebar -->
+    <aside class="hms-sidebar" id="sidebar">
+      <div class="brand">
+        <a class="mf-brand" href="index.html">
+          <span class="mf-brand-icon"><i class="bi bi-hospital-fill"></i></span>
+          <div>
+            <div class="mf-brand-name">MediFlow <span>AI</span></div>
+            <div class="mf-brand-sub">Patient Care Portal</div>
+          </div>
+        </a>
+      </div>
+
+      <nav class="nav flex-column flex-grow-1">
+        <div class="mf-nav-label">Care &amp; Triage</div>
+        <a href="#" class="nav-link active" data-section="dashboard">
+          <i class="bi bi-grid-1x2-fill"></i> Dashboard
+        </a>
+        <a href="#" class="nav-link" data-section="symptoms">
+          <i class="bi bi-robot"></i> AI Symptom Checker
+        </a>
+        <a href="#" class="nav-link" data-section="booking" id="booking-tab">
+          <i class="bi bi-calendar-plus"></i> Book Appointment
+        </a>
+        <a href="#" class="nav-link" data-section="appointments">
+          <i class="bi bi-calendar-check"></i> My Appointments
+        </a>
+        <div class="mf-nav-label">Records</div>
+        <a href="#" class="nav-link" data-section="prescriptions">
+          <i class="bi bi-file-medical"></i> Prescriptions
+        </a>
+        <a href="#" class="nav-link" data-section="bills">
+          <i class="bi bi-receipt"></i> Billing &amp; Receipts
+        </a>
+        <a href="#" class="nav-link" data-section="profile">
+          <i class="bi bi-person-gear"></i> My Profile
+        </a>
+      </nav>
+
+      <div class="sidebar-footer">
+        <div class="mf-profile-card">
+          <div class="mf-avatar">PT</div>
+          <div class="min-w-0">
+            <div class="fw-semibold small text-truncate" id="sidebar-patient-name">Patient</div>
+            <span class="mf-role-pill">Patient</span>
+          </div>
+        </div>
+        <button class="btn btn-outline-danger btn-sm w-100" onclick="logout()">
+          <i class="bi bi-box-arrow-right me-1"></i> Logout
+        </button>
+      </div>
+    </aside>
+
+    <!-- Main Content -->
+    <main class="hms-main">
+      <div class="mf-topbar">
+        <div class="d-flex align-items-center gap-3">
+          <button class="btn btn-light border btn-sm d-md-none" id="mobileMenuBtn">
+            <i class="bi bi-list fs-5"></i>
+          </button>
+          <div>
+            <h5 class="mb-0 fw-bold font-display">Welcome, <span id="patient-name">Patient</span></h5>
+            <small class="text-muted">AI triage, live OP queue tokens, e-prescriptions &amp; receipts</small>
+          </div>
+        </div>
+        <button class="btn btn-teal btn-sm px-3" onclick="document.querySelector('[data-section=symptoms]').click()">
+          <i class="bi bi-robot me-1"></i> AI Triage
+        </button>
+      </div>
+
+      <!-- SECTION: DASHBOARD -->
+      <section id="section-dashboard" class="hms-section fade-in-section">
+        <div class="row g-4">
+          <div class="col-lg-8">
+            <div class="hms-card p-4 h-100">
+              <div class="d-flex justify-content-between align-items-center mb-3">
+                <h6 class="fw-bold mb-0"><i class="bi bi-calendar2-week text-teal me-2"></i>Upcoming Appointments</h6>
+                <button class="btn btn-sm btn-outline-primary"
+                  onclick="document.querySelector('[data-section=booking]').click()">
+                  <i class="bi bi-plus-circle me-1"></i>Book New
+                </button>
+              </div>
+              <div id="upcoming-appointments"></div>
+            </div>
+          </div>
+
+          <div class="col-lg-4">
+            <div class="hms-card p-4 mb-4">
+              <h6 class="fw-bold mb-3"><i class="bi bi-heart-pulse text-danger me-2"></i>Health Snapshot</h6>
+              <dl class="row mb-0 small">
+                <dt class="col-5 text-muted mb-2">Blood Group</dt>
+                <dd class="col-7 mb-2"><span class="badge bg-danger" id="dashboard-blood-group">—</span></dd>
+                <dt class="col-5 text-muted mb-2">Age</dt>
+                <dd class="col-7 mb-2 fw-semibold" id="dashboard-age">—</dd>
+                <dt class="col-5 text-muted">Allergies</dt>
+                <dd class="col-7 text-dark" id="dashboard-allergies">—</dd>
+              </dl>
+            </div>
+
+            <div class="kpi-card kpi-card-featured flex-column align-items-start">
+              <h6 class="fw-bold text-white mb-1"><i class="bi bi-robot me-2"></i>Not sure which specialist?</h6>
+              <p class="small opacity-75 mb-3">Describe your symptoms and MediFlow AI will recommend the right clinical
+                department.</p>
+              <button class="btn btn-light btn-sm fw-semibold text-teal w-100"
+                onclick="document.querySelector('[data-section=symptoms]').click()">
+                Launch AI Symptom Checker
+              </button>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- SECTION: AI SYMPTOM CHECKER -->
+      <section id="section-symptoms" class="hms-section d-none fade-in-section">
+        <div class="hms-card p-4" style="max-width: 760px;">
+          <h5 class="fw-bold mb-1"><i class="bi bi-robot text-teal me-2"></i>AI Symptom Checker &amp; Department
+            Recommender</h5>
+          <p class="text-muted small mb-4">Powered by TF-IDF + Logistic Regression ML model trained on clinical symptom
+            patterns.</p>
+
+          <form id="symptom-form">
+            <div class="mb-3">
+              <label for="symptoms-input" class="form-label small fw-semibold">Describe your symptoms</label>
+              <textarea id="symptoms-input" class="form-control" rows="4"
+                placeholder="e.g., severe headache and dizziness, or chest pain with shortness of breath…"
+                required></textarea>
+            </div>
+            <div class="d-flex flex-wrap gap-2 mb-3">
+              <span class="small text-muted align-self-center">Try:</span>
+              <button type="button" class="btn btn-outline-secondary btn-sm"
+                onclick="document.getElementById('symptoms-input').value='chest pain and shortness of breath'">Chest
+                pain</button>
+              <button type="button" class="btn btn-outline-secondary btn-sm"
+                onclick="document.getElementById('symptoms-input').value='joint pain in knee and difficulty walking'">Knee
+                pain</button>
+              <button type="button" class="btn btn-outline-secondary btn-sm"
+                onclick="document.getElementById('symptoms-input').value='severe headache and dizziness'">Migraine /
+                Dizziness</button>
+              <button type="button" class="btn btn-outline-secondary btn-sm"
+                onclick="document.getElementById('symptoms-input').value='itchy skin rash with redness'">Skin
+                rash</button>
+            </div>
+            <button type="submit" id="btn-check-symptoms" class="btn btn-teal px-4">
+              <i class="bi bi-search me-2"></i>Check Symptoms
+            </button>
+          </form>
+
+          <div id="symptom-result"></div>
+        </div>
+      </section>
+
+      <!-- SECTION: BOOK APPOINTMENT -->
+      <section id="section-booking" class="hms-section d-none fade-in-section">
+        <div class="row g-4">
+          <div class="col-lg-7">
+            <div class="hms-card p-4">
+              <h5 class="fw-bold mb-3"><i class="bi bi-calendar-plus text-teal me-2"></i>Book Out-Patient (OP)
+                Appointment</h5>
+              <form id="booking-form">
+                <div class="mb-3">
+                  <label for="appointment-department" class="form-label small fw-semibold">Department</label>
+                  <select id="appointment-department" class="form-select" required>
+                    <option value="" disabled selected>— Select Department —</option>
+                  </select>
+                </div>
+
+                <div class="mb-3">
+                  <label for="appointment-doctor" class="form-label small fw-semibold">Doctor</label>
+                  <select id="appointment-doctor" class="form-select" required>
+                    <option value="" disabled selected>— Select Doctor —</option>
+                  </select>
+                </div>
+
+                <div class="row g-3 mb-3">
+                  <div class="col-md-6">
+                    <label for="appointment-date" class="form-label small fw-semibold">Appointment Date</label>
+                    <input type="date" id="appointment-date" class="form-control" required />
+                  </div>
+                  <div class="col-md-6">
+                    <label for="appointment-time" class="form-label small fw-semibold">Time Slot</label>
+                    <select id="appointment-time" class="form-select" required>
+                      <option value="09:00 AM">09:00 AM</option>
+                      <option value="09:30 AM">09:30 AM</option>
+                      <option value="10:00 AM">10:00 AM</option>
+                      <option value="10:30 AM">10:30 AM</option>
+                      <option value="11:00 AM">11:00 AM</option>
+                      <option value="11:30 AM">11:30 AM</option>
+                      <option value="02:00 PM">02:00 PM</option>
+                      <option value="02:30 PM">02:30 PM</option>
+                      <option value="03:00 PM">03:00 PM</option>
+                      <option value="03:30 PM">03:30 PM</option>
+                      <option value="04:00 PM">04:00 PM</option>
+                      <option value="04:30 PM">04:30 PM</option>
+                    </select>
+                  </div>
+                </div>
+
+                <div class="mb-4">
+                  <label for="appointment-reason" class="form-label small fw-semibold">Symptoms / Reason for
+                    Visit</label>
+                  <textarea id="appointment-reason" class="form-control" rows="3"
+                    placeholder="Briefly describe your symptoms…"></textarea>
+                </div>
+
+                <button type="submit" id="btn-book-appointment" class="btn btn-primary px-4">
+                  <i class="bi bi-calendar-check me-2"></i>Book Appointment
+                </button>
+              </form>
+            </div>
+          </div>
+
+          <div class="col-lg-5">
+            <div id="token-card">
+              <div class="hms-card p-5 text-center text-muted">
+                <i class="bi bi-ticket-perforated fs-1 text-teal d-block mb-2"></i>
+                <h6 class="fw-semibold text-dark">OP Token &amp; Estimated Wait</h6>
+                <p class="small mb-0">Your OP Token Number and dynamic wait time will appear here right after booking.
+                </p>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- SECTION: MY APPOINTMENTS -->
+      <section id="section-appointments" class="hms-section d-none fade-in-section">
+        <div class="hms-card p-4">
+          <div class="d-flex justify-content-between align-items-center mb-3">
+            <h5 class="fw-bold mb-0"><i class="bi bi-calendar-check text-teal me-2"></i>My Appointments</h5>
+            <button class="btn btn-sm btn-outline-primary" onclick="loadAppointments()">
+              <i class="bi bi-arrow-clockwise me-1"></i>Refresh
+            </button>
+          </div>
+          <div id="appointments-container"></div>
+        </div>
+      </section>
+
+      <!-- SECTION: PRESCRIPTIONS -->
+      <section id="section-prescriptions" class="hms-section d-none fade-in-section">
+        <div class="d-flex justify-content-between align-items-center mb-3">
+          <h5 class="fw-bold mb-0"><i class="bi bi-file-medical text-teal me-2"></i>My E-Prescriptions</h5>
+          <button class="btn btn-sm btn-outline-primary" onclick="loadPrescriptions()">
+            <i class="bi bi-arrow-clockwise me-1"></i>Refresh
+          </button>
+        </div>
+        <div id="prescriptions-container"></div>
+      </section>
+
+      <!-- SECTION: BILLS -->
+      <section id="section-bills" class="hms-section d-none fade-in-section">
+        <div class="d-flex justify-content-between align-items-center mb-3">
+          <h5 class="fw-bold mb-0"><i class="bi bi-receipt text-teal me-2"></i>Billing &amp; Payment Receipts</h5>
+          <button class="btn btn-sm btn-outline-primary" onclick="loadBills()">
+            <i class="bi bi-arrow-clockwise me-1"></i>Refresh
+          </button>
+        </div>
+        <div id="bills-container"></div>
+      </section>
+
+      <!-- SECTION: PROFILE -->
+      <section id="section-profile" class="hms-section d-none fade-in-section">
+        <div class="hms-card p-4" style="max-width: 720px;">
+          <h5 class="fw-bold mb-3"><i class="bi bi-person-gear text-teal me-2"></i>Manage My Profile</h5>
+          <form id="profile-form">
+            <div class="row g-3">
+              <div class="col-md-6">
+                <label class="form-label small fw-semibold">Full Name</label>
+                <input type="text" id="profile-full-name" class="form-control" required />
+              </div>
+              <div class="col-md-6">
+                <label class="form-label small fw-semibold">Email</label>
+                <input type="email" id="profile-email" class="form-control" readonly />
+              </div>
+              <div class="col-md-4">
+                <label class="form-label small fw-semibold">Phone</label>
+                <input type="tel" id="profile-phone" class="form-control" />
+              </div>
+              <div class="col-md-4">
+                <label class="form-label small fw-semibold">Age</label>
+                <input type="number" id="profile-age" class="form-control" min="0" max="130" />
+              </div>
+              <div class="col-md-4">
+                <label class="form-label small fw-semibold">Gender</label>
+                <select id="profile-gender" class="form-select">
+                  <option value="">Select</option>
+                  <option value="Male">Male</option>
+                  <option value="Female">Female</option>
+                  <option value="Other">Other</option>
+                </select>
+              </div>
+              <div class="col-md-4">
+                <label class="form-label small fw-semibold">Blood Group</label>
+                <select id="profile-blood-group" class="form-select">
+                  <option value="">Select</option>
+                  <option>A+</option>
+                  <option>A-</option>
+                  <option>B+</option>
+                  <option>B-</option>
+                  <option>AB+</option>
+                  <option>AB-</option>
+                  <option>O+</option>
+                  <option>O-</option>
+                </select>
+              </div>
+              <div class="col-md-8">
+                <label class="form-label small fw-semibold">Allergies</label>
+                <input type="text" id="profile-allergies" class="form-control"
+                  placeholder="e.g., Penicillin, Peanuts" />
+              </div>
+              <div class="col-12">
+                <label class="form-label small fw-semibold">Medical History</label>
+                <textarea id="profile-medical-history" class="form-control" rows="3"
+                  placeholder="Chronic conditions, past surgeries…"></textarea>
+              </div>
+            </div>
+            <button type="submit" id="btn-save-profile" class="btn btn-primary mt-4 px-4">
+              <i class="bi bi-floppy me-2"></i>Save Changes
+            </button>
+          </form>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+  <script src="js/api.js"></script>
+  <script src="js/patient.js"></script>
+</body>
+
+</html>
